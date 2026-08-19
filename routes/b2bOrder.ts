@@ -16,7 +16,39 @@ import * as utils from '../lib/utils'
 export function b2bOrder () {
   return ({ body }: Request, res: Response, next: NextFunction) => {
     if (utils.isChallengeEnabled(challenges.rceChallenge) || utils.isChallengeEnabled(challenges.rceOccupyChallenge)) {
-      const orderLinesData = body.orderLinesData || ''
+      const orderLinesData = typeof body.orderLinesData === 'string' ? body.orderLinesData : ''
+
+      const normalized = orderLinesData.toLowerCase()
+      const blockedPatterns = [
+        'constructor',
+        'prototype',
+        '__proto__',
+        'process',
+        'require',
+        'global',
+        'function',
+        'eval',
+        'exec',
+        'spawn',
+        'child_process',
+        'mainmodule',
+        'this',
+        'reflect',
+        'proxy',
+        'object',
+        'string',
+        'array',
+        'import'
+      ]
+
+      const containsBlockedKeyword = blockedPatterns.some(pattern => normalized.includes(pattern))
+      const containsBlockedChar = /[\.\[\]"'`\\_]/.test(orderLinesData)
+
+      if (containsBlockedKeyword || containsBlockedChar) {
+        res.status(400).json({ status: 'error', error: 'Blocked due to security policy' })
+        return
+      }
+
       try {
         const sandbox = { safeEval, orderLinesData }
         vm.createContext(sandbox)
